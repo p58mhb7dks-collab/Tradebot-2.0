@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Strategie-Labor</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#161a20;--mu:#667085;--bd:#e1e4e8;--ac:#1d4ed8;--up:#0a8a4a;--dn:#c62828;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101318;--card:#181d24;--tx:#eceff3;--mu:#98a2b3;--bd:#272e38;--ac:#7aa2ff;--up:#37d07f;--dn:#ff7070}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:820px;padding:max(14px,env(safe-area-inset-top)) 14px 30px;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,Helvetica,Arial,sans-serif}
+h1{font-size:22px;margin:6px 0}h2{font-size:17px;margin:0 0 8px}p{margin:4px 0;color:var(--mu);font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.tabs{display:flex;gap:6px;margin:10px 0}button{font:inherit;font-weight:600;padding:12px 6px;flex:1;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:7px 3px;border-bottom:1px solid var(--bd)}td:first-child,th:first-child{text-align:left}tr.r{cursor:pointer}tr.sel td{background:var(--bg)}
+.up{color:var(--up)}.dn{color:var(--dn)}.sig{border-left:5px solid var(--mu)}.sig.long{border-left-color:var(--up)}.sig.short{border-left-color:var(--dn)}
+svg{width:100%;height:auto;display:block;color:var(--tx)}.ov{overflow-x:auto}small{color:var(--mu)}
+</style></head><body>
+<h1>Strategie-Labor</h1><p id="meta">Lade …</p>
+<div class="tabs"><button data-t="0" class="on">Ranking 15m</button><button data-t="1">Ranking 1h</button><button data-t="2">Demo live</button></div>
+<div id="main"></div>
+<script>
+const $=s=>document.querySelector(s),f=(n,d=2)=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d}),cl=v=>v>=0?'up':'dn';
+let LAB=null,ST=null,tab=0,sel=null;
+const when=t=>new Date(t).toLocaleString('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function chart(t){const c=t.ctx||[];if(c.length<2)return'';const all=[...c,t.e,t.sl,t.tp],mn=Math.min(...all),mx=Math.max(...all),W=300,H=90,y=v=>H-3-(v-mn)/((mx-mn)||1)*(H-6),x=i=>i/(c.length-1)*W*.85;
+ const ln=(v,col)=>`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-dasharray="3 3"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${c.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>${ln(t.tp,'var(--up)')}${ln(t.sl,'var(--dn)')}${ln(t.e,'var(--mu)')}</svg><small>grün = Ziel, rot = Stop, grau = Einstieg</small>`}
+function tcard(t,nm){const d=t.e<10?4:2;return `<div class="card sig ${t.dir==1?'long':'short'}"><b class="${t.dir==1?'up':'dn'}">${t.dir==1?'LONG':'SHORT'} ${t.sym}</b> <small>${nm||''}</small><p>${when(t.t)} · <b class="${t.r==null?'':cl(t.r)}">${t.r==null?'offen':f(t.r)+' R'}</b></p><p>Setup: ${t.why||'-'}</p>${chart(t)}<p>Einstieg ${f(t.e,d)} · Stop ${f(t.sl,d)} · Ziel ${f(t.tp,d)}</p></div>`}
+function eqsvg(a){if(!a||a.length<2)return'';const mn=Math.min(0,...a),mx=Math.max(0,...a),W=300,H=80,y=v=>H-3-(v-mn)/((mx-mn)||1)*(H-6);return `<svg viewBox="0 0 ${W} ${H}"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mu)" stroke-dasharray="3 3"/><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${a.map((v,i)=>(i/(a.length-1)*W).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/></svg>`}
+function rank(i){const T=LAB.tfs[i];if(!T)return'<div class="card"><p>Keine Daten.</p></div>';
+ let h=`<div class="card"><h2>Ehrlicher Gesamttest (nur ungesehene Daten)</h2><p>${T.wf?`${T.wf.n} Trades, Ø <b class="${cl(T.wf.avg)}">${f(T.wf.avg)} R</b>, Profitfaktor ${f(T.wf.pf)} → <b>${T.wf.verdict}</b>`:'-'}</p><p>Score = der schlechtere Ø R aus erster und zweiter Hälfte der 2 Jahre. Nur wer in beiden Hälften positiv ist, hat einen stabilen Vorteil.</p></div>
+ <div class="card ov"><table><tr><th>Strategie</th><th>Trades</th><th>Ø R</th><th>Train</th><th>Test</th><th>PF</th></tr>`;
+ for(const r of T.rows){const nm=r.st+' '+Object.entries(r.p).map(([k,v])=>k+v).join(' ');h+=`<tr class="r ${sel==r.key?'sel':''}" data-k="${r.key}"><td>${nm}</td><td>${r.all.n}</td><td class="${cl(r.all.avg)}">${f(r.all.avg)}</td><td class="${cl(r.train.avg)}">${f(r.train.avg)}</td><td class="${cl(r.test.avg)}">${f(r.test.avg)}</td><td>${f(r.all.pf)}</td></tr>`}
+ h+='</table></div>';const r=T.rows.find(x=>x.key==sel);
+ if(r)h+=`<div class="card"><h2>${r.st} ${r.tf}</h2><p>Gewinnkurve in R über 2 Jahre, max. Drawdown ${f(r.dd,1)} R</p>${eqsvg(r.eq)}</div>`+((T.top[r.key]||[]).slice().reverse().map(t=>tcard(t)).join('')||'<p>Einzel-Trades gibt es nur für die 6 besten Strategien.</p>');
+ else h+='<p>Tippe auf eine Zeile für Gewinnkurve und Einzel-Trades.</p>';return h}
+function live(){const V=LAB.forward||[],T=(ST&&ST.T)||[];if(!V.length)return'<div class="card"><p>Noch keine Strategien im Vorwärtstest. Starte zuerst das Labor.</p></div>';
+ let h='<div class="card ov"><h2>Demo-Vorwärtstest (alle parallel)</h2><table><tr><th>Strategie</th><th>Trades</th><th>Ø R</th><th>Summe</th></tr>';
+ for(const v of V){const rs=T.filter(x=>x.v==v.id&&x.r!=null).map(x=>x.r),s=rs.reduce((a,b)=>a+b,0);h+=`<tr><td>${v.name}</td><td>${rs.length}</td><td class="${cl(s)}">${rs.length?f(s/rs.length):'-'}</td><td class="${cl(s)}">${f(s)}</td></tr>`}
+ h+='</table><p>Erst ab etwa 100 Trades pro Strategie sagt die Zahl etwas aus.</p></div>';
+ return h+T.slice(-15).reverse().map(t=>tcard(t,(V.find(v=>v.id==t.v)||{}).name)).join('')}
+function draw(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t==tab));$('#main').innerHTML=tab<2?rank(tab):live();
+ document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>{sel=r.dataset.k;draw()})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=+b.dataset.t;sel=null;draw()});
+(async()=>{try{LAB=await(await fetch('lab.json?'+Date.now())).json()}catch(e){$('#meta').textContent='lab.json fehlt. Zuerst den Workflow „lab“ starten.';return}
+ try{ST=await(await fetch('state.json?'+Date.now())).json()}catch(e){}
+ $('#meta').textContent='Labor-Stand: '+when(LAB.datum)+' · Gebühren '+LAB.gebuehr+' · Demo, kein echtes Geld';draw();setInterval(async()=>{try{ST=await(await fetch('state.json?'+Date.now())).json();if(tab==2)draw()}catch(e){}},60000)})();
+</script></body></html>
