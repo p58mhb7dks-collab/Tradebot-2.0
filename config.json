@@ -1,0 +1,15 @@
+{
+  "tz": "Europe/Vienna",
+  "acct": 10000,
+  "risk": 0.5,
+  "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+  "champion": null,
+  "limits": { "dailyLoss": 3, "maxDD": 6, "maxOpen": 2, "pauseAfter": 3, "pauseHours": 6 },
+  "evo": { "minTrades": 100, "minEdge": 0.15 },
+  "approve": "",
+  "variants": [
+    { "id": 1, "name": "Pullback Basis", "strat": "pullback", "p": { "touch": 3, "rl": 45, "rh": 70, "rr": 2, "buf": 0.2, "dmin": 0.5, "dmax": 3 } },
+    { "id": 2, "name": "Pullback RR3", "strat": "pullback", "p": { "touch": 3, "rl": 45, "rh": 70, "rr": 3, "buf": 0.2, "dmin": 0.5, "dmax": 3 } },
+    { "id": 3, "name": "Elliott Welle 3", "strat": "elliott", "p": { "fl": 0.5, "fh": 0.786, "buf": 0.2, "dmin": 0.5, "dmax": 5, "minrr": 1.2 } }
+  ]
+}
