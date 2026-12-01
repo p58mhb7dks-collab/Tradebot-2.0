@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Strategie-Labor</title>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Demo-Bot 3</title>
 <style>
 :root{--bg:#f3f4f6;--card:#fff;--tx:#161a20;--mu:#667085;--bd:#e1e4e8;--ac:#1d4ed8;--up:#0a8a4a;--dn:#c62828;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#101318;--card:#181d24;--tx:#eceff3;--mu:#98a2b3;--bd:#272e38;--ac:#7aa2ff;--up:#37d07f;--dn:#ff7070}}
@@ -11,8 +11,8 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .up{color:var(--up)}.dn{color:var(--dn)}.sig{border-left:5px solid var(--mu)}.sig.long{border-left-color:var(--up)}.sig.short{border-left-color:var(--dn)}
 svg{width:100%;height:auto;display:block;color:var(--tx)}.ov{overflow-x:auto}small{color:var(--mu)}
 </style></head><body>
-<h1>Strategie-Labor</h1><p id="meta">Lade …</p>
-<div class="tabs"><button data-t="0" class="on">Ranking 15m</button><button data-t="1">Ranking 1h</button><button data-t="2">Demo live</button></div>
+<h1>Demo-Bot 3</h1><p id="meta">Lade …</p>
+<div class="tabs"><button data-t="0" class="on">Ranking 15m</button><button data-t="1">Ranking 1h</button><button data-t="2">Demo live</button><button data-t="3">Challenge</button><button data-t="4">Konto</button></div>
 <div id="main"></div>
 <script>
 const $=s=>document.querySelector(s),f=(n,d=2)=>Number(n).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d}),cl=v=>v>=0?'up':'dn';
@@ -35,10 +35,32 @@ function live(){const V=LAB.forward||[],T=(ST&&ST.T)||[];if(!V.length)return'<di
  for(const v of V){const rs=T.filter(x=>x.v==v.id&&x.r!=null).map(x=>x.r),s=rs.reduce((a,b)=>a+b,0);h+=`<tr><td>${v.name}</td><td>${rs.length}</td><td class="${cl(s)}">${rs.length?f(s/rs.length):'-'}</td><td class="${cl(s)}">${f(s)}</td></tr>`}
  h+='</table><p>Erst ab etwa 100 Trades pro Strategie sagt die Zahl etwas aus.</p></div>';
  return h+T.slice(-15).reverse().map(t=>tcard(t,(V.find(v=>v.id==t.v)||{}).name)).join('')}
-function draw(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t==tab));$('#main').innerHTML=tab<2?rank(tab):live();
+let CH=null;
+function chal(){if(!CH)return'<div class="card"><p>challenge.json fehlt. Zuerst den Workflow „Challenge Simulator“ starten.</p></div>';
+ let h=`<div class="card"><h2>Challenge Simulator</h2><p>${CH.regeln}</p><p>${CH.hinweis}</p></div>`;
+ for(const T of CH.tfs)h+=`<div class="card ov"><h2>${T.tf}-Kerzen, ${f(T.jahre,1)} Jahre, Risiko 0,5 % pro Trade</h2><table><tr><th>Variante</th><th>Train bestanden</th><th>Test bestanden</th><th>Test gescheitert</th></tr>`+T.rows.slice(0,8).map(r=>{const t=r.r['0.5'];return `<tr><td>${r.key}</td><td>${f(t.train.pass,0)} %</td><td class="${t.test.pass>=30?'up':''}">${f(t.test.pass,0)} %</td><td class="${t.test.fail>=50?'dn':''}">${f(t.test.fail,0)} %</td></tr>`}).join('')+'</table></div>';return h}
+const S0=10000;
+function konto(ts,risk){ // ts: geschlossene Trades nach Ende sortiert; virtuelles Konto startet bei 10.000
+ let eq=0,maxP=0,breach=null,prev=S0;const pk={},days=new Set(),rows=[];
+ for(const x of ts){const d=Math.floor(x.xt/864e5);if(pk[d]==null)pk[d]=eq;const p=x.r*risk;eq+=p;pk[d]=Math.max(pk[d],eq);days.add(d);maxP=Math.max(maxP,p);
+  const st=eq<=-10?'Gesamtlimit':eq<=pk[d]-5?'Tageslimit':'ok',bal=S0*(1+eq/100);rows.push({t:x.xt,sym:x.sym,pnl:bal-prev,bal,st});prev=bal;
+  if(st!='ok'){breach={st,t:x.xt};break}}
+ const n=rows.length,bal=n?rows[n-1].bal:S0,b10=n>10?rows[n-11].bal:S0;
+ return{rows,bal,eq,days:days.size,breach,delta:bal-S0,trend:bal-b10,last:n?rows[n-1].pnl:0,share:eq>0?maxP/eq:0,dist:bal-S0*0.9,n}}
+function kcard(k,title){const c=v=>v>=0?'up':'dn',m=v=>f(v,0)+' $',a=v=>(v>0?'▲ +':v<0?'▼ ':'')+f(v,0)+' $';
+ const W=300,H=90,v=[S0,...k.rows.map(r=>r.bal)],mn=Math.min(9000,...v),mx=Math.max(11000,...v),y=q=>H-3-(q-mn)/((mx-mn)||1)*(H-6),ln=(q,col)=>`<line x1="0" x2="${W}" y1="${y(q)}" y2="${y(q)}" stroke="${col}" stroke-dasharray="3 3"/>`;
+ const svg=`<svg viewBox="0 0 ${W} ${H}">${ln(11000,'var(--up)')}${ln(9000,'var(--dn)')}${ln(10000,'var(--mu)')}<polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${v.map((q,i)=>(i/Math.max(1,v.length-1)*W).toFixed(1)+','+y(q).toFixed(1)).join(' ')}"/></svg><small>grün = Ziel 11.000 $, rot = Verlustgrenze 9.000 $</small>`;
+ const stat=k.breach?`<b class="dn">Ausgeschieden: ${k.breach.st} am ${new Date(k.breach.t).toLocaleDateString('de-AT')}</b>`:'<b class="up">Noch im Regelrahmen</b>';
+ return `<div class="card ov"><h2>${title}</h2><p>${stat}</p><p>Stand: <b class="${c(k.delta)}">${m(k.bal)}</b> (${a(k.delta)} seit Start, ${k.n} Trades) · letzter Trade <b class="${c(k.last)}">${a(k.last)}</b> · letzte 10 Trades <b class="${c(k.trend)}">${a(k.trend)}</b> → ${k.trend>0?'verbessert':k.trend<0?'verschlechtert':'unverändert'}</p>${svg}<p>Abstand zur Verlustgrenze: ${m(Math.max(0,k.dist))} · Ziel Phase 1: ${f(Math.max(0,Math.min(100,k.eq*10)),0)} % erreicht · Handelstage ${k.days}/10 · größter Einzelgewinn ${f(k.share*100,0)} % des Gewinns (max. 40 %)</p><table><tr><th>Zeit</th><th>Markt</th><th>Ergebnis</th><th>Stand</th><th>Status</th></tr>${k.rows.slice(-12).reverse().map(r=>`<tr><td>${new Date(r.t).toLocaleDateString('de-AT')}</td><td>${(r.sym||'').replace('USDT','')}</td><td class="${c(r.pnl)}">${a(r.pnl)}</td><td>${m(r.bal)}</td><td class="${r.st=='ok'?'up':'dn'}">${r.st=='ok'?'ok':r.st}</td></tr>`).join('')}</table></div>`}
+let kv=null,kr='0.5';
+function kontoTab(){const V=LAB.forward||[],T=(ST&&ST.T)||[];if(!V.length)return'<div class="card"><p>Noch keine Strategien im Vorwärtstest.</p></div>';if(!kv)kv=V[0].id;
+ const ts=T.filter(x=>x.v==kv&&x.r!=null).sort((a,b)=>a.xt-b.xt),nm=(V.find(v=>v.id==kv)||{}).name;
+ return `<div class="card"><h2>Virtuelles Konto (10.000 $, HyroTrader-Regeln)</h2><p>Zeigt, wie sich ein Konto mit den bisherigen Demo-Trades der gewählten Strategie entwickelt hätte.</p><p><select id="ksel" style="width:100%;font:inherit;padding:10px;margin:6px 0">${V.map(v=>`<option value="${v.id}" ${v.id==kv?'selected':''}>${v.name} (${T.filter(x=>x.v==v.id&&x.r!=null).length} Trades)</option>`).join('')}</select><select id="krsk" style="width:100%;font:inherit;padding:10px"><option value="0.25" ${kr=='0.25'?'selected':''}>Risiko 0,25 % pro Trade</option><option value="0.5" ${kr=='0.5'?'selected':''}>Risiko 0,5 % pro Trade</option><option value="1" ${kr=='1'?'selected':''}>Risiko 1 % pro Trade</option></select></p></div>`+(ts.length?kcard(konto(ts,+kr),nm):'<div class="card"><p>Diese Strategie hat noch keinen abgeschlossenen Demo-Trade.</p></div>')}
+function draw(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t==tab));$('#main').innerHTML=tab<2?rank(tab):tab==2?live():tab==3?chal():kontoTab();const a1=$('#ksel'),a2=$('#krsk');if(a1){a1.onchange=()=>{kv=a1.value;draw()};a2.onchange=()=>{kr=a2.value;draw()}}
  document.querySelectorAll('tr.r').forEach(r=>r.onclick=()=>{sel=r.dataset.k;draw()})}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=+b.dataset.t;sel=null;draw()});
 (async()=>{try{LAB=await(await fetch('lab.json?'+Date.now())).json()}catch(e){$('#meta').textContent='lab.json fehlt. Zuerst den Workflow „lab“ starten.';return}
  try{ST=await(await fetch('state.json?'+Date.now())).json()}catch(e){}
+ try{CH=await(await fetch('challenge.json?'+Date.now())).json()}catch(e){}
  $('#meta').textContent='Labor-Stand: '+when(LAB.datum)+' · Gebühren '+LAB.gebuehr+' · Demo, kein echtes Geld';draw();setInterval(async()=>{try{ST=await(await fetch('state.json?'+Date.now())).json();if(tab==2)draw()}catch(e){}},60000)})();
 </script></body></html>
